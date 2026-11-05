@@ -1,16 +1,23 @@
 package com.scc.ui;
 
-import com.scc.dao.UserDao;
+import com.scc.dao.*;
 import com.scc.model.User;
 
 import java.util.Scanner;
 
 public class Authentication {
     private final UserDao userDao;
+    private final ActivityLogDao logDao;
+    private final MemberDao memberDao;
+    private final PaymentDao paymentDao;
     private final Scanner sc;
 
-    public Authentication(UserDao userDao, Scanner sc) {
+    public Authentication(UserDao userDao, ActivityLogDao logDao, MemberDao memberDao,
+                          PaymentDao paymentDao, Scanner sc) {
         this.userDao = userDao;
+        this.logDao = logDao;
+        this.memberDao = memberDao;
+        this.paymentDao = paymentDao;
         this.sc = sc;
     }
 
@@ -75,6 +82,7 @@ public class Authentication {
         userDao.registerUser(fullname, username, password, role);
     }
 
+    // Mandatory log #1: login
     private void handleLogin() {
         System.out.print("Enter Username: ");
         String username = sc.nextLine().trim();
@@ -85,16 +93,26 @@ public class Authentication {
         User user = userDao.login(username, password);
 
         if (user != null) {
+            logDao.log(user.user_id(), "LOGIN",
+                    String.format("User %s (ID: %d) logged in.", user.username(), user.user_id()));
+
             System.out.println("\n -> Welcome " + user.fullname() + " | ROLE: " + user.role());
             routeByRole(user);
+            logout(user);
         }
+    }
+
+    // Mandatory log #1: logout (runs after any role menu returns, so all 3 menus are covered)
+    private void logout(User user) {
+        logDao.log(user.user_id(), "LOGOUT",
+                String.format("User %s (ID: %d) logged out.", user.username(), user.user_id()));
     }
 
     private void routeByRole(User user) {
         switch (user.role()) {
-            case "ADMIN" -> new AdminMenu(userDao, sc).display(user);
-            case "FRONT_DESK" -> new FrontDeskMenu(userDao, sc).display(user);
-            case "TRAINER" -> new TrainerMenu(userDao, sc).display(user);
+            case "ADMIN" -> new AdminMenu(userDao, logDao, memberDao, paymentDao, sc).display(user);
+            case "FRONT_DESK" -> new FrontDeskMenu(memberDao, paymentDao, sc).display(user);
+            case "TRAINER" -> new TrainerMenu(sc).display(user);
             default -> System.out.println("Account role not found!");
         }
     }

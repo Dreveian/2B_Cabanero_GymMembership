@@ -1,16 +1,13 @@
 package com.scc.ui;
 
-import com.scc.dao.UserDao;
 import com.scc.model.User;
 
 import java.util.Scanner;
 
 public class TrainerMenu {
-    private final UserDao userDao;
     private final Scanner sc;
 
-    public TrainerMenu(UserDao userDao, Scanner sc) {
-        this.userDao = userDao;
+    public TrainerMenu(Scanner sc) {
         this.sc = sc;
     }
 

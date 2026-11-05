@@ -1,5 +1,8 @@
 package com.scc.ui;
 
+import com.scc.dao.ActivityLogDao;
+import com.scc.dao.MemberDao;
+import com.scc.dao.PaymentDao;
 import com.scc.dao.UserDao;
 import com.scc.model.User;
 
@@ -9,10 +12,15 @@ import java.util.Scanner;
 
 public class AdminMenu {
     private final UserDao userDao;
+    private final MemberMenu memberMenu;
+    private final AuditLogMenu auditLogMenu;
     private final Scanner sc;
 
-    public AdminMenu(UserDao userdao, Scanner sc) {
-        this.userDao = userdao;
+    public AdminMenu(UserDao userDao, ActivityLogDao logDao, MemberDao memberDao,
+                     PaymentDao paymentDao, Scanner sc) {
+        this.userDao = userDao;
+        this.memberMenu = new MemberMenu(memberDao, paymentDao, sc);
+        this.auditLogMenu = new AuditLogMenu(logDao, sc);
         this.sc = sc;
     }
 
@@ -44,12 +52,18 @@ public class AdminMenu {
                 case 1:
                     manageUsers(admin);
                     break;
-                case 2:
                 case 3:
+                    memberMenu.manageMembers(admin);
+                    break;
                 case 4:
+                    memberMenu.processPayment(admin);
+                    break;
+                case 7:
+                    auditLogMenu.display();
+                    break;
+                case 2:
                 case 5:
                 case 6:
-                case 7:
                     System.out.println("\nComing soon...\n");
                     break;
                 case 0:
@@ -69,10 +83,11 @@ public class AdminMenu {
             System.out.println("\n==========================================");
             System.out.println("        MANAGE USERS");
             System.out.println("==========================================");
-            System.out.println("[1] View All Users");
-            System.out.println("[2] Pending Approvals");
-            System.out.println("[3] Change User Role");
-            System.out.println("[4] Change User Status");
+            System.out.println("[1] Add User");
+            System.out.println("[2] View All Users");
+            System.out.println("[3] Pending Approvals");
+            System.out.println("[4] Change User Role");
+            System.out.println("[5] Change User Status");
             System.out.println("[0] Back");
             System.out.println("------------------------------------------");
             System.out.print("Enter choice: ");
@@ -85,15 +100,18 @@ public class AdminMenu {
 
             switch (choice) {
                 case 1:
-                    filterStatus();
+                    handleAddUser(admin);
                     break;
                 case 2:
-                    handlePending("PENDING");
+                    filterStatus();
                     break;
                 case 3:
-                    handleChangeRole(admin);
+                    handlePending(admin, "PENDING");
                     break;
                 case 4:
+                    handleChangeRole(admin);
+                    break;
+                case 5:
                     handleChangeStatus(admin);
                     break;
                 case 0:
@@ -103,6 +121,39 @@ public class AdminMenu {
                     System.out.println("\nInvalid choice. Try again.");
             }
         } while (choice != 0);
+    }
+
+    private void handleAddUser(User admin) {
+        System.out.println("\n---------- ADD USER ----------");
+
+        String fullname = readString("Full name: ");
+
+        String username;
+        while (true) {
+            username = readString("Username (4-20 letters/numbers/underscore): ");
+            if (username.matches("[A-Za-z0-9_]{4,20}")) break;
+            System.out.println("-> Invalid username. Use 4-20 letters, numbers, or underscore only.");
+        }
+
+        String password;
+        while (true) {
+            System.out.print("Password (at least 6 characters): ");
+            password = sc.nextLine();
+            if (password.length() >= 6) break;
+            System.out.println("-> Password is too short. Try again.");
+        }
+
+        String role = readValidRole();
+        if (role == null) {
+            System.out.println("-> Cancelled.");
+            return;
+        }
+
+        if (userDao.addUser(admin.user_id(), fullname, username, password, role)) {
+            System.out.println("-> User " + username + " added as " + role + " (APPROVED).");
+        } else {
+            System.out.println("-> [ERROR] Failed to add user.");
+        }
     }
 
     private void tableDisplay(List<User> users, String title) {
@@ -140,7 +191,7 @@ public class AdminMenu {
         }
     }
 
-    private void handlePending(String pending) {
+    private void handlePending(User admin, String pending) {
         List<User> user = userDao.getUsers(pending);
 
         tableDisplay(user, "PENDING USER APPROVALS");
@@ -160,14 +211,14 @@ public class AdminMenu {
 
         switch (c) {
             case "1":
-                if (userDao.updateStatus(id, "APPROVED")) {
+                if (userDao.approveUser(admin.user_id(), id)) {
                     System.out.println("-> " + target.username() + " approved.");
                 } else {
                     System.out.println("-> [ERROR] Failed to approve.");
                 }
                 break;
             case "2":
-                if (userDao.updateStatus(id, "REJECTED")) {
+                if (userDao.rejectUser(admin.user_id(), id)) {
                     System.out.println("-> " + target.username() + " rejected.");
                 } else {
                     System.out.println("-> [ERROR] Failed to reject.");
@@ -203,7 +254,7 @@ public class AdminMenu {
             System.out.println("-> Cancelled.");
             return;
         }
-        if (userDao.updateRole(id, role)) {
+        if (userDao.updateUserRole(admin.user_id(), id, role)) {
             System.out.println("-> " + target.username() + " is now " + role + ".");
         } else {
             System.out.println("-> [ERROR] Failed to update role.");
@@ -244,7 +295,7 @@ public class AdminMenu {
             System.out.println("-> Cancelled.");
             return;
         }
-        if (userDao.updateStatus(id, status)) {
+        if (userDao.updateUserStatus(admin.user_id(), id, status)) {
             System.out.println("-> " + target.username() + " is now " + status + ".");
         } else {
             System.out.println("-> [ERROR] Failed to update status.");

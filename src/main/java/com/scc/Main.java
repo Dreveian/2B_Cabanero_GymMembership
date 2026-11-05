@@ -1,7 +1,6 @@
 package com.scc;
 
-import com.scc.dao.DatabaseInitializer;
-import com.scc.dao.UserDao;
+import com.scc.dao.*;
 import com.scc.ui.Authentication;
 
 import java.util.Scanner;
@@ -11,10 +10,13 @@ public class Main {
 
         DatabaseInitializer.initialize();
 
-        UserDao userDao = new UserDao();
+        ActivityLogDao logDao = new ActivityLogDao();
+        UserDao userDao = new UserDao(logDao);
+        MemberDao memberDao = new MemberDao(logDao);
+        PaymentDao paymentDao = new PaymentDao(logDao, memberDao);
         Scanner sc = new Scanner(System.in);
 
-        new Authentication(userDao, sc).start();
+        new Authentication(userDao, logDao, memberDao, paymentDao, sc).start();
 
         sc.close();
     }

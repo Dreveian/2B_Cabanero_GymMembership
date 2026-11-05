@@ -1,16 +1,17 @@
 package com.scc.ui;
 
-import com.scc.dao.UserDao;
+import com.scc.dao.MemberDao;
+import com.scc.dao.PaymentDao;
 import com.scc.model.User;
 
 import java.util.Scanner;
 
 public class FrontDeskMenu {
-    private final UserDao userDao;
+    private final MemberMenu memberMenu;
     private final Scanner sc;
 
-    public FrontDeskMenu(UserDao userDao, Scanner sc) {
-        this.userDao = userDao;
+    public FrontDeskMenu(MemberDao memberDao, PaymentDao paymentDao, Scanner sc) {
+        this.memberMenu = new MemberMenu(memberDao, paymentDao, sc);
         this.sc = sc;
     }
 
@@ -35,7 +36,9 @@ public class FrontDeskMenu {
             }
 
             switch (choice) {
-                case 1, 2, 3 -> System.out.println("\nComing soon...\n");
+                case 1 -> memberMenu.manageMembers(user);
+                case 2 -> memberMenu.processPayment(user);
+                case 3 -> System.out.println("\nComing soon...\n");
                 case 0 -> System.out.println("\nLogging out... Goodbye!");
                 default -> System.out.println("\nInvalid choice. Try again.\n");
             }
