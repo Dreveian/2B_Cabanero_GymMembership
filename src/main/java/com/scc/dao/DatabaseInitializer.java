@@ -2,7 +2,7 @@ package com.scc.dao;
 
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
+import java.sql.PreparedStatement;
 
 public class DatabaseInitializer {
 
@@ -15,7 +15,7 @@ public class DatabaseInitializer {
                     fullname   TEXT NOT NULL,
                     role       TEXT NOT NULL CHECK (role IN ('ADMIN', 'FRONT_DESK', 'TRAINER')),
                     status     TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
-                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                    created_at TEXT DEFAULT (datetime('now','localtime'))
                 );
                 """;
 
@@ -53,13 +53,60 @@ public class DatabaseInitializer {
                 );
                 """;
 
-        try (Connection conn = DatabaseConnection.getConnection();
-             Statement stmt = conn.createStatement()) {
+        String createPlans = """
+                CREATE TABLE IF NOT EXISTS membership_plans (
+                    plan_id       INTEGER PRIMARY KEY AUTOINCREMENT,
+                    plan_name     TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    price         REAL NOT NULL CHECK (price > 0),
+                    duration_days INTEGER NOT NULL CHECK (duration_days > 0),
+                    status        TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'INACTIVE'))
+                );
+                """;
 
-            stmt.execute(createUsers);
-            stmt.execute(createMembers);
-            stmt.execute(createPayments);
-            stmt.execute(createActivityLogs);
+        String createSubscriptions = """
+                CREATE TABLE IF NOT EXISTS subscriptions (
+                    subscription_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    member_id       INTEGER NOT NULL,
+                    plan_id         INTEGER NOT NULL,
+                    payment_id      INTEGER NOT NULL UNIQUE,
+                    start_date      TEXT NOT NULL,
+                    end_date        TEXT NOT NULL,
+                    FOREIGN KEY (member_id)  REFERENCES members(member_id) ON DELETE CASCADE,
+                    FOREIGN KEY (plan_id)    REFERENCES membership_plans(plan_id),
+                    FOREIGN KEY (payment_id) REFERENCES payments(payment_id) ON DELETE CASCADE
+                );
+                """;
+
+        String createAttendance = """
+                CREATE TABLE IF NOT EXISTS attendance (
+                    attendance_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    member_id     INTEGER NOT NULL,
+                    user_id       INTEGER NOT NULL,
+                    check_in      TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+                    check_out     TEXT,
+                    FOREIGN KEY (member_id) REFERENCES members(member_id) ON DELETE CASCADE,
+                    FOREIGN KEY (user_id)   REFERENCES users(user_id) ON DELETE CASCADE
+                );
+                """;
+
+        String createAssignments = """
+                CREATE TABLE IF NOT EXISTS trainer_assignments (
+                    member_id  INTEGER PRIMARY KEY,
+                    trainer_id INTEGER NOT NULL,
+                    FOREIGN KEY (member_id)  REFERENCES members(member_id) ON DELETE CASCADE,
+                    FOREIGN KEY (trainer_id) REFERENCES users(user_id) ON DELETE CASCADE
+                );
+                """;
+
+        String[] tables = {createUsers, createMembers, createPayments, createActivityLogs,
+                createPlans, createSubscriptions, createAttendance, createAssignments};
+
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            for (String sql : tables) {
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.execute();
+                }
+            }
 
             System.out.println("-> Database initialized.");
         } catch (SQLException e) {

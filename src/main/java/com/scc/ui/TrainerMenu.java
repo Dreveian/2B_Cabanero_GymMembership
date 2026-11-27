@@ -1,14 +1,19 @@
 package com.scc.ui;
 
+import com.scc.dao.AttendanceDao;
+import com.scc.dao.MemberDao;
 import com.scc.model.User;
-
-import java.util.Scanner;
+import com.scc.util.InputHelper;
 
 public class TrainerMenu {
-    private final Scanner sc;
+    private final MemberDao memberDao;
+    private final AttendanceDao attendanceDao;
+    private final InputHelper input;
 
-    public TrainerMenu(Scanner sc) {
-        this.sc = sc;
+    public TrainerMenu(MemberDao memberDao, AttendanceDao attendanceDao, InputHelper input) {
+        this.memberDao = memberDao;
+        this.attendanceDao = attendanceDao;
+        this.input = input;
     }
 
     public void display(User user) {
@@ -19,19 +24,14 @@ public class TrainerMenu {
             System.out.println("        TRAINER MENU");
             System.out.println("==========================================");
             System.out.println("[1] My Assigned Members");
-            System.out.println("[2] Attendance");
+            System.out.println("[2] Attendance of My Members");
             System.out.println("[0] Logout");
             System.out.println("------------------------------------------");
-            System.out.print("Enter choice: ");
-
-            try {
-                choice = Integer.parseInt(sc.nextLine().trim());
-            } catch (NumberFormatException e) {
-                choice = -1;
-            }
+            choice = input.readChoice();
 
             switch (choice) {
-                case 1, 2 -> System.out.println("\nComing soon...\n");
+                case 1 -> MemberMenu.showMembers(memberDao.getMembersByTrainer(user.user_id()), "MY ASSIGNED MEMBERS");
+                case 2 -> AttendanceMenu.showAttendance(attendanceDao.getByTrainer(user.user_id()));
                 case 0 -> System.out.println("\nLogging out... Goodbye!");
                 default -> System.out.println("\nInvalid choice. Try again.\n");
             }

@@ -19,17 +19,23 @@ public class UserDao {
     }
 
     public void defaultAdminGenerator(Connection conn) {
-        String checkSql = "SELECT COUNT(*) FROM users WHERE role ='ADMIN'";
-        String insertSql = "INSERT INTO users(username, password, fullname, role, status) VALUES( 'admin', 'admin1', 'admin', 'ADMIN', 'APPROVED')";
+        String checkSql = "SELECT COUNT(*) FROM users WHERE role = ?";
+        String insertSql = "INSERT INTO users(username, password, fullname, role, status) VALUES(?,?,?,?,?)";
 
-        try (Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(checkSql)) {
-            if (rs.next() && rs.getInt(1) == 0) {
-                try (Statement ins = conn.createStatement()) {
-                    ins.executeUpdate(insertSql);
-                }
-                System.out.println("-> Default Admin created");
+        try (PreparedStatement check = conn.prepareStatement(checkSql)) {
+            check.setString(1, "ADMIN");
+            try (ResultSet rs = check.executeQuery()) {
+                if (!rs.next() || rs.getInt(1) > 0) return;
             }
+            try (PreparedStatement ins = conn.prepareStatement(insertSql)) {
+                ins.setString(1, "admin");
+                ins.setString(2, "admin1");
+                ins.setString(3, "admin");
+                ins.setString(4, "ADMIN");
+                ins.setString(5, "APPROVED");
+                ins.executeUpdate();
+            }
+            System.out.println("-> Default Admin created");
         } catch (SQLException e) {
             System.err.println("Error seeding default admin: " + e.getMessage());
         }
@@ -39,13 +45,19 @@ public class UserDao {
         String sql = "INSERT INTO users(username, password, fullname, role, status) VALUES(?,?,?,?, 'PENDING')";
 
         try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+             PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             pstmt.setString(1, username);
             pstmt.setString(2, password);
             pstmt.setString(3, fullname);
             pstmt.setString(4, role.toUpperCase());
             pstmt.executeUpdate();
+            try (ResultSet keys = pstmt.getGeneratedKeys()) {
+                if (keys.next()) {
+                    logDao.logAction(keys.getInt(1), "USER_REGISTERED",
+                            String.format("User %s registered as %s (PENDING)", username, role));
+                }
+            }
             System.out.println("\n-> Successful Registration, Waiting for Approval!");
             return true;
         } catch (SQLException e) {
@@ -73,7 +85,7 @@ public class UserDao {
 
             try (ResultSet keys = pstmt.getGeneratedKeys()) {
                 int newId = keys.next() ? keys.getInt(1) : 0;
-                logDao.log(adminId, "USER_ADDED",
+                logDao.logAction(adminId, "USER_ADDED",
                         String.format("Admin %d added User %d (%s) with role %s", adminId, newId, username, role));
             }
             return true;
@@ -166,7 +178,7 @@ public class UserDao {
         if (target == null) return false;
         if (!updateColumn("status", userId, "APPROVED")) return false;
 
-        logDao.log(adminId, "USER_APPROVED",
+        logDao.logAction(adminId, "USER_APPROVED",
                 String.format("Admin %d approved User %d (%s)", adminId, userId, target.username()));
         return true;
     }
@@ -176,7 +188,7 @@ public class UserDao {
         if (target == null) return false;
         if (!updateColumn("status", userId, "REJECTED")) return false;
 
-        logDao.log(adminId, "USER_REJECTED",
+        logDao.logAction(adminId, "USER_REJECTED",
                 String.format("Admin %d rejected User %d (%s)", adminId, userId, target.username()));
         return true;
     }
@@ -186,7 +198,7 @@ public class UserDao {
         if (target == null) return false;
         if (!updateColumn("role", userId, role)) return false;
 
-        logDao.log(adminId, "ROLE_CHANGED",
+        logDao.logAction(adminId, "ROLE_CHANGED",
                 String.format("Admin %d changed User %d (%s) role from %s to %s",
                         adminId, userId, target.username(), target.role(), role));
         return true;
@@ -197,7 +209,7 @@ public class UserDao {
         if (target == null) return false;
         if (!updateColumn("status", userId, status)) return false;
 
-        logDao.log(adminId, "STATUS_CHANGED",
+        logDao.logAction(adminId, "STATUS_CHANGED",
                 String.format("Admin %d changed User %d (%s) status from %s to %s",
                         adminId, userId, target.username(), target.status(), status));
         return true;

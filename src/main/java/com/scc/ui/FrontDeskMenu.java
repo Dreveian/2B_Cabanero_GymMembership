@@ -1,18 +1,20 @@
 package com.scc.ui;
 
-import com.scc.dao.MemberDao;
-import com.scc.dao.PaymentDao;
 import com.scc.model.User;
-
-import java.util.Scanner;
+import com.scc.util.InputHelper;
 
 public class FrontDeskMenu {
     private final MemberMenu memberMenu;
-    private final Scanner sc;
+    private final PaymentMenu paymentMenu;
+    private final AttendanceMenu attendanceMenu;
+    private final InputHelper input;
 
-    public FrontDeskMenu(MemberDao memberDao, PaymentDao paymentDao, Scanner sc) {
-        this.memberMenu = new MemberMenu(memberDao, paymentDao, sc);
-        this.sc = sc;
+    public FrontDeskMenu(MemberMenu memberMenu, PaymentMenu paymentMenu,
+                         AttendanceMenu attendanceMenu, InputHelper input) {
+        this.memberMenu = memberMenu;
+        this.paymentMenu = paymentMenu;
+        this.attendanceMenu = attendanceMenu;
+        this.input = input;
     }
 
     public void display(User user) {
@@ -27,18 +29,12 @@ public class FrontDeskMenu {
             System.out.println("[3] Attendance");
             System.out.println("[0] Logout");
             System.out.println("------------------------------------------");
-            System.out.print("Enter choice: ");
-
-            try {
-                choice = Integer.parseInt(sc.nextLine().trim());
-            } catch (NumberFormatException e) {
-                choice = -1;
-            }
+            choice = input.readChoice();
 
             switch (choice) {
                 case 1 -> memberMenu.manageMembers(user);
-                case 2 -> memberMenu.processPayment(user);
-                case 3 -> System.out.println("\nComing soon...\n");
+                case 2 -> paymentMenu.display(user);
+                case 3 -> attendanceMenu.display(user);
                 case 0 -> System.out.println("\nLogging out... Goodbye!");
                 default -> System.out.println("\nInvalid choice. Try again.\n");
             }

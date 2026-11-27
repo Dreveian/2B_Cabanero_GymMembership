@@ -3,17 +3,19 @@ package com.scc.ui;
 import com.scc.dao.ActivityLogDao;
 import com.scc.model.ActivityLog;
 
+import com.scc.util.InputHelper;
+import com.scc.util.TablePrinter;
+
 import java.util.List;
-import java.util.Scanner;
 
 /** Audit log viewer (Admin only). No SQL here, only calls to ActivityLogDao. */
 public class AuditLogMenu {
     private final ActivityLogDao logDao;
-    private final Scanner sc;
+    private final InputHelper input;
 
-    public AuditLogMenu(ActivityLogDao logDao, Scanner sc) {
+    public AuditLogMenu(ActivityLogDao logDao, InputHelper input) {
         this.logDao = logDao;
-        this.sc = sc;
+        this.input = input;
     }
 
     public void display() {
@@ -27,22 +29,30 @@ public class AuditLogMenu {
             for (int i = 0; i < types.size(); i++) {
                 System.out.printf("[%d] %s%n", i + 1, types.get(i));
             }
+            System.out.println("[U] Filter by User ID");
             System.out.println("[0] Back");
-            System.out.print("Enter choice: ");
-            String input = sc.nextLine().trim();
+            String choice = input.readString("Enter choice: ");
 
-            if (input.equals("0")) return;
+            if (choice.equals("0")) return;
 
-            if (input.equalsIgnoreCase("A")) {
+            if (choice.equalsIgnoreCase("U")) {
+                Integer userId = input.readId("Enter User ID (blank or 0 to cancel): ");
+                if (userId != null) {
+                    tableDisplay(logDao.getLogsByUserId(userId), "LOGS OF USER #" + userId);
+                }
+                continue;
+            }
+
+            if (choice.equalsIgnoreCase("A")) {
                 tableDisplay(logDao.getLogs(null), "ALL AUDIT LOGS");
                 continue;
             }
 
             int index;
             try {
-                index = Integer.parseInt(input);
+                index = Integer.parseInt(choice);
             } catch (NumberFormatException e) {
-                System.out.println("-> Invalid input. Enter a number from the list, A, or 0.");
+                System.out.println("-> Invalid input. Enter a number from the list, A, U, or 0.");
                 continue;   // re-prompt, no crash
             }
 
@@ -57,23 +67,9 @@ public class AuditLogMenu {
     }
 
     private void tableDisplay(List<ActivityLog> logs, String title) {
-        System.out.println("\n=============================================== " + title + " ===============================================");
-        if (logs.isEmpty()) {
-            System.out.println("\nNo logs found.");
-            return;
-        }
-
-        String line = "+------+---------+-----------------+------------------------+------------------------------------------------------------+---------------------+";
-        System.out.println(line);
-        System.out.printf("| %-4s | %-7s | %-15s | %-22s | %-58s | %-19s |\n",
-                "ID", "USER ID", "USERNAME", "ACTION TYPE", "DESCRIPTION", "TIMESTAMP");
-        System.out.println(line);
-        for (ActivityLog l : logs) {
-            String desc = l.description();
-            if (desc.length() > 58) desc = desc.substring(0, 55) + "...";
-            System.out.printf("| %-4s | %-7s | %-15s | %-22s | %-58s | %-19s |\n",
-                    l.id(), l.userId(), l.username(), l.actionType(), desc, l.timestamp());
-        }
-        System.out.println(line);
+        TablePrinter.print(title,
+                new String[]{"ID", "USER ID", "USERNAME", "ACTION TYPE", "DESCRIPTION", "TIMESTAMP"},
+                logs.stream().map(l -> new Object[]{l.id(), l.userId(), l.username(),
+                        l.actionType(), l.description(), l.timestamp()}).toList());
     }
 }
